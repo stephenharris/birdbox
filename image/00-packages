@@ -1,0 +1,5 @@
+network-manager
+python3-flask
+python3-picamera2
+python3-pil
+python3-gunicorn

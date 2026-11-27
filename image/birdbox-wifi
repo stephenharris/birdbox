@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+
+source /etc/birdbox/ap.conf
+
+if ! nmcli -t -f NAME connection show | grep -Fxq birdbox-ap; then
+  nmcli connection add type wifi ifname wlan0 con-name birdbox-ap \
+    autoconnect yes ssid "$SSID"
+fi
+
+nmcli connection modify birdbox-ap \
+  802-11-wireless.mode ap \
+  802-11-wireless.band bg \
+  802-11-wireless.channel 7 \
+  ipv4.method shared \
+  ipv4.addresses 192.168.4.1/24 \
+  wifi-sec.key-mgmt wpa-psk \
+  wifi-sec.psk "$WIFI_PASSWORD"
+nmcli connection up birdbox-ap

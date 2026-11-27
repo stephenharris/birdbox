@@ -1,0 +1,42 @@
+name: Build Birdbox image
+
+on:
+  workflow_dispatch:
+    inputs:
+      wifi_country:
+        description: Two-letter ISO country code for the Wi-Fi regulatory domain
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and upload Raspberry Pi image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build image
+        env:
+          WIFI_COUNTRY: ${{ inputs.wifi_country }}
+          BIRDBOX_WIFI_PASSWORD: ${{ secrets.BIRDBOX_WIFI_PASSWORD }}
+        run: |
+          if [[ -z "$BIRDBOX_WIFI_PASSWORD" ]]; then
+            echo "::error::Set the BIRDBOX_WIFI_PASSWORD repository or environment secret before running this workflow."
+            exit 1
+          fi
+          ./build-image.sh
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: birdbox-image-${{ github.run_number }}
+          path: |
+            dist/*.img.xz
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30

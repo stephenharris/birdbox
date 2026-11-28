@@ -67,7 +67,11 @@
       });
 
       preview.addEventListener("error", () => {
-        showError("The camera preview stopped unexpectedly.");
+        if(running) {
+          showError("The camera preview stopped unexpectedly.");
+        } else {
+          clearError();
+        }
       });
 
       fetch("/api/camera/status")

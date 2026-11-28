@@ -80,7 +80,8 @@ maintenance and does not provide remote shell access.
 
 Press **Enable camera preview** to start the camera. The button reports an error if
 the camera or camera software is unavailable. The stream uses 640x360 JPEG frames at
-about 10 frames per second. Disabling preview stops the camera.
+about 10 frames per second. Preview automatically disables after 60 seconds, and
+disabling it manually also stops the camera.
 
 The local account lets you inspect service status and logs on the Pi. For example:
 

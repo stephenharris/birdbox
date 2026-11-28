@@ -30,6 +30,7 @@
       const preview = document.getElementById("preview");
       const error = document.getElementById("error");
       let running = false;
+      let shutdownTimer;
 
       function showError(message) {
         error.textContent = message;
@@ -41,9 +42,40 @@
         error.style.display = "none";
       }
 
+      function updatePreview(status) {
+        running = status.running;
+        preview.style.display = running ? "inline-block" : "none";
+        if (running) {
+          preview.src = "/stream?" + Date.now();
+        } else {
+          preview.removeAttribute("src");
+        }
+        button.textContent = running ? "Disable camera preview" : "Enable camera preview";
+      }
+
+      async function autoDisablePreview() {
+        shutdownTimer = undefined;
+        button.disabled = true;
+        try {
+          const response = await fetch("/api/camera/disable", { method: "POST" });
+          const status = await response.json();
+          if (!response.ok) {
+            throw new Error(status.error || "Could not disable camera preview");
+          }
+          updatePreview(status);
+        } catch (err) {
+          updatePreview({ running: false });
+          showError(err.message);
+        } finally {
+          button.disabled = false;
+        }
+      }
+
       button.addEventListener("click", async () => {
         button.disabled = true;
         clearError();
+        clearTimeout(shutdownTimer);
+        shutdownTimer = undefined;
         const endpoint = running ? "/api/camera/disable" : "/api/camera/enable";
         try {
           const response = await fetch(endpoint, { method: "POST" });
@@ -51,10 +83,10 @@
           if (!response.ok) {
             throw new Error(status.error || "Camera is unavailable");
           }
-          running = status.running;
-          preview.style.display = running ? "inline-block" : "none";
-          preview.src = running ? "/stream?" + Date.now() : "";
-          button.textContent = running ? "Disable camera preview" : "Enable camera preview";
+          updatePreview(status);
+          if (running) {
+            shutdownTimer = setTimeout(autoDisablePreview, 60_000);
+          }
         } catch (err) {
           running = false;
           preview.style.display = "none";

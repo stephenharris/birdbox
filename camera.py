@@ -4,6 +4,7 @@ import threading
 
 
 logger = logging.getLogger(__name__)
+PREVIEW_TIMEOUT_SECONDS = 60
 
 
 class CameraUnavailableError(RuntimeError):
@@ -16,6 +17,8 @@ class CameraService:
         self._lock = threading.RLock()
         self._error = None
         self._running = False
+        self._timeout_timer = None
+        self._timeout_generation = 0
 
     @property
     def is_running(self):
@@ -59,6 +62,23 @@ class CameraService:
             self._camera = camera
             self._running = True
             self._error = None
+            self._timeout_generation += 1
+            timer = threading.Timer(
+                PREVIEW_TIMEOUT_SECONDS,
+                self._stop_after_timeout,
+                args=(self._timeout_generation,),
+            )
+            self._timeout_timer = timer
+            timer.daemon = True
+            timer.start()
+
+    def _stop_after_timeout(self, generation):
+        with self._lock:
+            if (
+                self._timeout_timer is not None
+                and self._timeout_generation == generation
+            ):
+                self.stop()
 
     def capture_jpeg(self):
         with self._lock:
@@ -79,6 +99,12 @@ class CameraService:
 
     def stop(self):
         with self._lock:
+            timer = self._timeout_timer
+            self._timeout_timer = None
+            self._timeout_generation += 1
+            if timer is not None:
+                timer.cancel()
+
             if not self._running:
                 self._camera = None
                 return

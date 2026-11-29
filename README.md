@@ -4,7 +4,8 @@ Birdbox is a Raspberry Pi appliance image for a Pi Zero 2 W and Pi Camera Module
 NOIR. The image includes the application, camera dependencies, Wi-Fi access point,
 and systemd services; no application installation is needed on the Pi.
 
-The camera is off at boot. It starts only when a client presses the preview button.
+The camera is off at boot. It starts when a client enables preview or photo capture.
+Photo capture is off at boot and must be enabled from the UI.
 
 ## Build a distributable image
 

@@ -27,18 +27,26 @@
       <div class="controls">
         <button id="camera-button" type="button">Enable camera preview</button>
         <button id="photo-button" type="button">Enable photo capture</button>
+        <button id="video-button" type="button">Enable video capture</button>
       </div>
       <div id="error" role="alert"></div>
       <img id="preview" alt="Live camera preview">
-      <nav><a href="/gallery">View photo gallery</a></nav>
+      <nav>
+        <a href="/gallery/photos">Photo gallery</a> |
+        <a href="/gallery/videos">Video gallery</a>
+      </nav>
     </main>
     <script>
       const button = document.getElementById("camera-button");
       const photoButton = document.getElementById("photo-button");
+      const videoButton = document.getElementById("video-button");
       const preview = document.getElementById("preview");
       const error = document.getElementById("error");
       let previewEnabled = false;
       let photoCaptureEnabled = false;
+      let videoCaptureEnabled = false;
+      let photoRequestBusy = false;
+      let videoRequestBusy = false;
       let shutdownTimer;
 
       function showError(message) {
@@ -67,6 +75,21 @@
         photoButton.textContent = photoCaptureEnabled
           ? "Disable photo capture"
           : "Enable photo capture";
+        updateCaptureControls();
+      }
+
+      function updateVideoCapture(status) {
+        videoCaptureEnabled = status.video_capture_enabled;
+        videoButton.textContent = videoCaptureEnabled
+          ? "Disable video capture"
+          : "Enable video capture";
+        updateCaptureControls();
+      }
+
+      function updateCaptureControls() {
+        const requestBusy = photoRequestBusy || videoRequestBusy;
+        photoButton.disabled = videoCaptureEnabled || requestBusy;
+        videoButton.disabled = photoCaptureEnabled || requestBusy;
       }
 
       async function autoDisablePreview() {
@@ -115,7 +138,8 @@
       });
 
       photoButton.addEventListener("click", async () => {
-        photoButton.disabled = true;
+        photoRequestBusy = true;
+        updateCaptureControls();
         clearError();
         const endpoint = photoCaptureEnabled
           ? "/api/photos/disable"
@@ -127,10 +151,35 @@
             throw new Error(status.error || "Could not change photo capture");
           }
           updatePhotoCapture(status);
+          updateVideoCapture(status);
         } catch (err) {
           showError(err.message);
         } finally {
-          photoButton.disabled = false;
+          photoRequestBusy = false;
+          updateCaptureControls();
+        }
+      });
+
+      videoButton.addEventListener("click", async () => {
+        videoRequestBusy = true;
+        updateCaptureControls();
+        clearError();
+        const endpoint = videoCaptureEnabled
+          ? "/api/videos/disable"
+          : "/api/videos/enable";
+        try {
+          const response = await fetch(endpoint, { method: "POST" });
+          const status = await response.json();
+          if (!response.ok) {
+            throw new Error(status.error || "Could not change video capture");
+          }
+          updatePhotoCapture(status);
+          updateVideoCapture(status);
+        } catch (err) {
+          showError(err.message);
+        } finally {
+          videoRequestBusy = false;
+          updateCaptureControls();
         }
       });
 
@@ -147,6 +196,7 @@
         .then(status => {
           updatePreview(status);
           updatePhotoCapture(status);
+          updateVideoCapture(status);
           if (status.error) showError(status.error);
         })
         .catch(err => showError(err.message || "Could not reach the Birdbox service."));

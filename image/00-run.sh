@@ -6,7 +6,8 @@ APP_DIR="${ROOTFS_DIR}/opt/birdbox"
 install -d -m 0755 "$APP_DIR/templates"
 install -m 0644 "$SCRIPT_DIR/files/app.py" "$SCRIPT_DIR/files/camera.py" "$APP_DIR/"
 install -m 0644 "$SCRIPT_DIR/files/templates/index.html" \
-  "$SCRIPT_DIR/files/templates/gallery.html" "$APP_DIR/templates/"
+  "$SCRIPT_DIR/files/templates/gallery.html" \
+  "$SCRIPT_DIR/files/templates/video_gallery.html" "$APP_DIR/templates/"
 install -m 0644 "$SCRIPT_DIR/files/birdbox.service" \
   "$ROOTFS_DIR/etc/systemd/system/birdbox.service"
 install -m 0644 "$SCRIPT_DIR/files/birdbox-wifi.service" \

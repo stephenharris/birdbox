@@ -62,7 +62,7 @@ STAGE_DIR="$PI_GEN_DIR/stage2/99-birdbox"
 mkdir -p "$STAGE_DIR/files/templates"
 install -m 0644 "$ROOT_DIR/app.py" "$ROOT_DIR/camera.py" "$STAGE_DIR/files/"
 install -m 0644 "$ROOT_DIR/templates/index.html" "$ROOT_DIR/templates/gallery.html" \
-  "$STAGE_DIR/files/templates/"
+  "$ROOT_DIR/templates/video_gallery.html" "$STAGE_DIR/files/templates/"
 install -m 0644 "$ROOT_DIR/image/birdbox.service" \
   "$ROOT_DIR/image/birdbox-wifi.service" "$STAGE_DIR/files/"
 install -m 0755 "$ROOT_DIR/image/birdbox-wifi" "$STAGE_DIR/files/"

@@ -3,7 +3,11 @@ import time
 
 from flask import Flask, Response, jsonify, render_template, send_from_directory
 
-from camera import CameraUnavailableError, CameraService
+from camera import (
+    CameraUnavailableError,
+    CameraService,
+    CaptureModeConflictError,
+)
 
 
 WEB_PORT = int(os.environ.get("BIRDBOX_PORT", "5000"))
@@ -11,7 +15,11 @@ app = Flask(__name__)
 PHOTO_DIRECTORY = os.environ.get(
     "BIRDBOX_PHOTO_DIR", os.path.join(app.instance_path, "photos")
 )
-camera = CameraService(PHOTO_DIRECTORY)
+VIDEO_DIRECTORY = os.environ.get(
+    "BIRDBOX_VIDEO_DIR",
+    os.path.join(os.path.dirname(PHOTO_DIRECTORY), "videos"),
+)
+camera = CameraService(PHOTO_DIRECTORY, VIDEO_DIRECTORY)
 
 
 @app.get("/")
@@ -20,8 +28,14 @@ def index():
 
 
 @app.get("/gallery")
+@app.get("/gallery/photos")
 def gallery():
     return render_template("gallery.html")
+
+
+@app.get("/gallery/videos")
+def video_gallery():
+    return render_template("video_gallery.html")
 
 
 @app.get("/api/camera/status")
@@ -53,6 +67,8 @@ def enable_photo_capture():
         return jsonify(camera.status())
     except CameraUnavailableError as exc:
         return jsonify(camera.status(error=str(exc))), 503
+    except CaptureModeConflictError as exc:
+        return jsonify(camera.status(error=str(exc))), 409
     except OSError as exc:
         return jsonify(camera.status(error=f"Could not enable photo capture: {exc}")), 503
 
@@ -60,6 +76,25 @@ def enable_photo_capture():
 @app.post("/api/photos/disable")
 def disable_photo_capture():
     camera.disable_photo_capture()
+    return jsonify(camera.status())
+
+
+@app.post("/api/videos/enable")
+def enable_video_capture():
+    try:
+        camera.enable_video_capture()
+        return jsonify(camera.status())
+    except CameraUnavailableError as exc:
+        return jsonify(camera.status(error=str(exc))), 503
+    except CaptureModeConflictError as exc:
+        return jsonify(camera.status(error=str(exc))), 409
+    except OSError as exc:
+        return jsonify(camera.status(error=f"Could not enable video capture: {exc}")), 503
+
+
+@app.post("/api/videos/disable")
+def disable_video_capture():
+    camera.disable_video_capture()
     return jsonify(camera.status())
 
 
@@ -77,6 +112,22 @@ def get_photo(filename):
     if camera.photo_path(filename) is None:
         return jsonify({"error": "Photo not found"}), 404
     return send_from_directory(PHOTO_DIRECTORY, filename, mimetype="image/jpeg")
+
+
+@app.get("/api/videos")
+def list_videos():
+    try:
+        return jsonify({"videos": camera.list_videos()})
+    except OSError as exc:
+        app.logger.exception("Could not list videos")
+        return jsonify({"error": f"Could not list videos: {exc}"}), 500
+
+
+@app.get("/videos/<filename>")
+def get_video(filename):
+    if camera.video_path(filename) is None:
+        return jsonify({"error": "Video not found"}), 404
+    return send_from_directory(VIDEO_DIRECTORY, filename, mimetype="video/mp4")
 
 
 @app.get("/stream")

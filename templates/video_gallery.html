@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Video Gallery - Birdbox Camera</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+      body { margin: 0; min-height: 100vh; background: #111827; color: #f9fafb; }
+      main { max-width: 960px; margin: 0 auto; padding: 1.25rem; text-align: center; }
+      h1 { font-size: 1.5rem; }
+      button { border: 0; border-radius: 0.5rem; padding: 0.75rem 1rem; font-size: 1rem;
+               background: #2563eb; color: white; cursor: pointer; }
+      button:disabled { background: #4b5563; cursor: wait; }
+      a { color: #93c5fd; }
+      nav { margin: 1rem 0; }
+      #error { display: none; margin: 1rem 0; padding: 0.75rem; border-radius: 0.5rem;
+               background: #7f1d1d; color: #fecaca; }
+      #gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+                 gap: 0.75rem; margin-top: 1rem; }
+      #gallery figure { margin: 0; }
+      #gallery video { display: block; width: 100%; border-radius: 0.5rem; background: #000; }
+      #gallery figcaption { padding: 0.35rem; font-size: 0.875rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Video Gallery</h1>
+      <nav>
+        <a href="/">Camera</a> |
+        <a href="/gallery/photos">Photos</a> |
+        <a href="/gallery/videos">Videos</a>
+      </nav>
+      <button id="refresh-gallery" type="button">Refresh gallery</button>
+      <div id="error" role="alert"></div>
+      <div id="gallery" aria-live="polite"></div>
+    </main>
+    <script>
+      const gallery = document.getElementById("gallery");
+      const error = document.getElementById("error");
+      const refreshButton = document.getElementById("refresh-gallery");
+
+      async function refreshGallery() {
+        refreshButton.disabled = true;
+        error.textContent = "";
+        error.style.display = "none";
+        try {
+          const response = await fetch("/api/videos");
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error(result.error || "Could not load video gallery");
+          }
+
+          gallery.replaceChildren();
+          if (result.videos.length === 0) {
+            gallery.textContent = "No videos have been captured yet.";
+            return;
+          }
+          for (const clip of result.videos) {
+            const figure = document.createElement("figure");
+            const video = document.createElement("video");
+            video.controls = true;
+            video.preload = "metadata";
+            video.src = "/videos/" + encodeURIComponent(clip.filename);
+            video.setAttribute("aria-label", "Motion-triggered birdbox video");
+            const caption = document.createElement("figcaption");
+            caption.textContent = new Date(clip.taken_at).toLocaleString();
+            figure.append(video, caption);
+            gallery.append(figure);
+          }
+        } catch (err) {
+          error.textContent = err.message;
+          error.style.display = "block";
+        } finally {
+          refreshButton.disabled = false;
+        }
+      }
+
+      refreshButton.addEventListener("click", refreshGallery);
+      refreshGallery();
+    </script>
+  </body>
+</html>

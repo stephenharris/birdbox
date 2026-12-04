@@ -1,7 +1,9 @@
+import logging
 import os
 import time
 
 from flask import Flask, Response, jsonify, render_template, send_from_directory
+from werkzeug.exceptions import HTTPException
 
 from camera import (
     CameraUnavailableError,
@@ -11,7 +13,18 @@ from camera import (
 
 
 WEB_PORT = int(os.environ.get("BIRDBOX_PORT", "5000"))
+LOG_LEVEL = getattr(
+    logging,
+    os.environ.get("BIRDBOX_LOG_LEVEL", "DEBUG").upper(),
+    logging.DEBUG,
+)
+logging.basicConfig(
+    level=LOG_LEVEL,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
 app = Flask(__name__)
+app.logger.setLevel(LOG_LEVEL)
+logging.getLogger("camera").setLevel(LOG_LEVEL)
 PHOTO_DIRECTORY = os.environ.get(
     "BIRDBOX_PHOTO_DIR", os.path.join(app.instance_path, "photos")
 )
@@ -20,6 +33,14 @@ VIDEO_DIRECTORY = os.environ.get(
     os.path.join(os.path.dirname(PHOTO_DIRECTORY), "videos"),
 )
 camera = CameraService(PHOTO_DIRECTORY, VIDEO_DIRECTORY)
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(error):
+    if isinstance(error, HTTPException):
+        return error
+    app.logger.exception("Unhandled application error")
+    return jsonify({"error": "Internal server error"}), 500
 
 
 @app.get("/")
@@ -49,8 +70,10 @@ def enable_camera():
         camera.start()
         return jsonify(camera.status())
     except CameraUnavailableError as exc:
+        app.logger.warning("Could not start camera: %s", exc)
         return jsonify(camera.status(error=str(exc))), 503
     except Exception as exc:
+        app.logger.exception("Could not start camera")
         return jsonify(camera.status(error=f"Could not start camera: {exc}")), 503
 
 
@@ -66,10 +89,13 @@ def enable_photo_capture():
         camera.enable_photo_capture()
         return jsonify(camera.status())
     except CameraUnavailableError as exc:
+        app.logger.warning("Could not enable photo capture: %s", exc)
         return jsonify(camera.status(error=str(exc))), 503
     except CaptureModeConflictError as exc:
+        app.logger.warning("Could not enable photo capture: %s", exc)
         return jsonify(camera.status(error=str(exc))), 409
     except OSError as exc:
+        app.logger.exception("Could not enable photo capture")
         return jsonify(camera.status(error=f"Could not enable photo capture: {exc}")), 503
 
 
@@ -85,10 +111,13 @@ def enable_video_capture():
         camera.enable_video_capture()
         return jsonify(camera.status())
     except CameraUnavailableError as exc:
+        app.logger.warning("Could not enable video capture: %s", exc)
         return jsonify(camera.status(error=str(exc))), 503
     except CaptureModeConflictError as exc:
+        app.logger.warning("Could not enable video capture: %s", exc)
         return jsonify(camera.status(error=str(exc))), 409
     except OSError as exc:
+        app.logger.exception("Could not enable video capture")
         return jsonify(camera.status(error=f"Could not enable video capture: {exc}")), 503
 
 
@@ -141,6 +170,10 @@ def stream():
                 frame = camera.capture_jpeg()
             except CameraUnavailableError as exc:
                 app.logger.warning("Camera stream stopped: %s", exc)
+                camera.stop_preview()
+                break
+            except Exception:
+                app.logger.exception("Could not capture camera stream frame")
                 camera.stop_preview()
                 break
 

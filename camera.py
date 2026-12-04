@@ -79,6 +79,7 @@ class CameraService:
             from picamera2 import Picamera2
         except ImportError as exc:
             self._error = "Camera software is not installed"
+            logger.exception("Could not import Picamera2")
             raise CameraUnavailableError(self._error) from exc
 
         camera = None
@@ -92,6 +93,7 @@ class CameraService:
             camera.configure(configuration)
             camera.start()
         except Exception as exc:
+            logger.exception("Could not start camera")
             if camera is not None:
                 try:
                     camera.close()
